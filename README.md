@@ -2,46 +2,15 @@
 
 112 Acil Sağlık Ekibi / PDN 8 ambulans ekibi için basit, mobil öncelikli hasta geri bildirim sayfası.
 
-Hasta, NFC etiketi veya QR kod ile bu sayfayı açar. Hazır teşekkür metnini kullanabilir veya kendi mesajını yazabilir. Sayfa mesajı panoya kopyalar ve Sağlık Bakanlığı SABİM teşekkür formuna yönlendirir.
+Hasta, NFC etiketi veya QR kod ile formu açar. Teşekkür, öneri ve şikâyet şablonları plaka, tarih ve saat ile doldurulur. Metin düzenlenebilir.
 
-Bu proje arka uç, veritabanı, üyelik veya yönetim paneli kullanmaz. Hasta adı, telefon numarası veya sağlık verisi toplanmaz.
+Canlı kişisel veri işleme `config.js` içinde kapalıdır. Bu durumda ad, telefon ve mesaj sunucuya gönderilmez; onay kuyruğu tutulmaz. SABİM iletimi kapalıdır ve yönetici onayı da SABİM’e gönderim yapmaz.
 
-## SABİM entegrasyonu
+Resmî form bağlantısı: [https://sabim.gov.tr/tesekkur/](https://sabim.gov.tr/tesekkur/)
 
-Resmî form: [https://sabim.gov.tr/tesekkur/](https://sabim.gov.tr/tesekkur/)
+## Plakayı değiştirme
 
-Form alanları:
-
-- `institution`: Teşekkür Etmek İstediğiniz Kurum İsmi
-- `staff_name`: Teşekkür Etmek İstediğiniz Sağlık Çalışanı Adı Soyadı
-- `message`: Teşekkür Mesajınız (en fazla 500 karakter)
-- `name` ve `phone`: hastanın kendisinin girdiği zorunlu alanlar
-- `kvkk`: hastanın kendisinin vermesi gereken onay
-
-İnceleme sonucu: kurum adı, sağlık çalışanı adı ve teşekkür mesajı URL parametresi, hash veya sayfadaki JavaScript ile önceden doldurulamıyor. Desteklenen bir ön doldurma yöntemi olmadığı için kopyalama ve yönlendirme yöntemi kullanılır.
-
-Güvenlik mekanizmaları aşılmaz. Form, bu siteden otomatik gönderilmez. Gönderim resmî SABİM sayfasında, hasta tarafından yapılır.
-
-## Personel bilgilerini değiştirme
-
-`config.js` dosyasını açın ve şu alanları düzenleyin:
-
-```js
-window.EKIP_AYARLARI = {
-  kurumAdi: "112 Acil Sağlık Hizmetleri",
-  personelAdi: "PDN 8 Ambulans Ekibi",
-  ekipAdi: "PDN 8 Ambulans Ekibi",
-  hazirTesekkur: "PDN 8 ambulans ekibine, acil durumda gösterdiğiniz hızlı müdahale, ilgi ve nezaket için teşekkür ederim.",
-  sabimAdresi: "https://sabim.gov.tr/tesekkur/"
-};
-```
-
-- `kurumAdi`: SABİM kurum alanına kopyalanacak ad
-- `personelAdi`: SABİM sağlık çalışanı alanına kopyalanacak ad
-- `ekipAdi`: sayfanın üstünde görünen ekip adı
-- `hazirTesekkur`: hazır kısa teşekkür metni, en fazla 500 karakter
-
-Kaydettikten sonra dosyaları yeniden yayınlayın.
+`config.js` içindeki `plaka` değerini değiştirip yeniden yayınlayın. Şablonlar bu değeri kullanır.
 
 ## Yerel çalıştırma
 

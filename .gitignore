@@ -7,3 +7,5 @@ __pycache__
 .idea
 .vscode
 _test_artifacts/
+data/
+.env

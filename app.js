@@ -2,139 +2,129 @@
   "use strict";
 
   var ayar = window.EKIP_AYARLARI || {};
-  var sabimAdresi = ayar.sabimAdresi || "https://sabim.gov.tr/tesekkur/";
-  var hazirTesekkur = (ayar.hazirTesekkur || "").slice(0, 500);
-
-  var mesajAlani = document.getElementById("mesaj");
-  var sayac = document.getElementById("karakterSayaci");
+  var plaka = String(ayar.plaka || "").trim();
+  var otomatik = true;
+  var dolduruluyor = false;
+  var AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  var form = document.getElementById("form");
+  var mesaj = document.getElementById("mesaj");
+  var tarihAlani = document.getElementById("hizmetTarihi");
+  var saatAlani = document.getElementById("hizmetSaati");
   var durum = document.getElementById("durum");
-  var adimlar = document.getElementById("adimlar");
-  var panoYardimci = document.getElementById("panoYardimci");
 
-  function metin(deger) {
-    return String(deger || "").trim();
+  function istanbulSimdi() {
+    var parcalar = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Istanbul",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date());
+    var deger = {};
+    parcalar.forEach(function (parca) { deger[parca.type] = parca.value; });
+    return {
+      tarih: deger.year + "-" + deger.month + "-" + deger.day,
+      saat: deger.hour + ":" + deger.minute
+    };
   }
 
-  function kurumAdi() {
-    return metin(ayar.kurumAdi) || "112 Acil Sağlık Hizmetleri";
+  function tarihYazisi(isoGun) {
+    var bolum = String(isoGun || "").split("-");
+    var gun = Number(bolum[2]);
+    var ay = Number(bolum[1]);
+    var yil = Number(bolum[0]);
+    if (!gun || !ay || !yil) return "";
+    return gun + " " + AYLAR[ay - 1] + " " + yil;
   }
 
-  function personelAdi() {
-    return metin(ayar.personelAdi) || metin(ayar.ekipAdi) || "PDN 8 Ambulans Ekibi";
+  function kategori() {
+    var secili = form.querySelector("input[name=kategori]:checked");
+    return secili ? secili.value : "tesekkur";
   }
 
-  function ekipAdi() {
-    return metin(ayar.ekipAdi) || personelAdi();
+  function sablon() {
+    var giris = tarihYazisi(tarihAlani.value) + " tarihinde, saat " + saatAlani.value + " civarında " + plaka + " plakalı ambulansla gelen ";
+    if (kategori() === "oneri") {
+      return giris + "ekipten aldığım sağlık hizmetine ilişkin önerim aşağıdaki gibidir:";
+    }
+    if (kategori() === "sikayet") {
+      return giris + "ekipten aldığım sağlık hizmetine ilişkin şikâyetim aşağıdaki gibidir:";
+    }
+    return giris + "ekibe göstermiş oldukları ilgi ve alakadan dolayı teşekkür ederim.";
   }
 
-  function guncelMesaj() {
-    var yazilan = metin(mesajAlani.value);
-    return yazilan || hazirTesekkur;
+  function sablonuYaz() {
+    dolduruluyor = true;
+    mesaj.value = sablon();
+    dolduruluyor = false;
+    otomatik = true;
   }
 
-  function sayaciGuncelle() {
-    sayac.textContent = mesajAlani.value.length + "/500";
-    document.getElementById("mesajOnizleme").textContent = guncelMesaj();
-  }
-
-  function durumuYaz(yazi, hata) {
+  function durumuYaz(yazi) {
     durum.textContent = yazi;
-    durum.style.color = hata ? "#9b2c1a" : "";
   }
 
-  function eskiYontemleKopyala(yazi) {
-    panoYardimci.value = yazi;
-    panoYardimci.style.opacity = "1";
-    panoYardimci.style.width = "12px";
-    panoYardimci.style.height = "12px";
-    panoYardimci.focus();
-    panoYardimci.select();
-    panoYardimci.setSelectionRange(0, yazi.length);
-    var basarili = false;
-    try {
-      basarili = document.execCommand("copy");
-    } catch (err) {
-      basarili = false;
-    }
-    panoYardimci.style.opacity = "0";
-    panoYardimci.style.width = "1px";
-    panoYardimci.style.height = "1px";
-    return basarili;
-  }
+  document.getElementById("sabimBaglanti").href = ayar.sabimAdresi || "https://sabim.gov.tr/tesekkur/";
 
-  function kopyala(yazi) {
-    if (!yazi) {
-      return Promise.resolve(false);
+  var simdi = istanbulSimdi();
+  tarihAlani.value = simdi.tarih;
+  saatAlani.value = simdi.saat;
+  sablonuYaz();
+
+  form.addEventListener("change", function (olay) {
+    if (olay.target.name === "kategori") {
+      sablonuYaz();
+    } else if ((olay.target === tarihAlani || olay.target === saatAlani) && otomatik) {
+      sablonuYaz();
     }
-    if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(yazi).then(function () {
-        return true;
-      }).catch(function () {
-        return eskiYontemleKopyala(yazi);
+  });
+
+  mesaj.addEventListener("input", function () {
+    if (!dolduruluyor) otomatik = false;
+  });
+
+  form.addEventListener("submit", function (olay) {
+    olay.preventDefault();
+    if (!form.reportValidity()) return;
+    if (ayar.canliKisiselVeriIslemi !== true) {
+      durumuYaz("Kayıt oluşturulmadı. Canlı kişisel veri işleme etkin değil; ad, telefon ve mesaj gönderilmedi.");
+      return;
+    }
+    durumuYaz("Gönderiliyor.");
+    fetch("/api/gonder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        adSoyad: document.getElementById("adSoyad").value,
+        telefon: document.getElementById("telefon").value,
+        kategori: kategori(),
+        hizmetTarihi: tarihAlani.value,
+        hizmetSaati: saatAlani.value,
+        orijinalMesaj: mesaj.value,
+        kvkkOnay: document.getElementById("kvkk").checked
+      })
+    }).then(function (yanit) {
+      return yanit.json().then(function (veri) {
+        return { durum: yanit.status, veri: veri };
       });
-    }
-    return Promise.resolve(eskiYontemleKopyala(yazi));
-  }
-
-  function kopyalaVeBildir(yazi, basariYazisi) {
-    return kopyala(yazi).then(function (ok) {
-      if (ok) {
-        durumuYaz(basariYazisi);
+    }).then(function (sonuc) {
+      if (sonuc.veri && sonuc.veri.ok) {
+        durumuYaz("Geri bildiriminiz onay bekleyen kayıt olarak alındı.");
+        form.reset();
+        var yeniden = istanbulSimdi();
+        tarihAlani.value = yeniden.tarih;
+        saatAlani.value = yeniden.saat;
+        form.querySelector("input[value=tesekkur]").checked = true;
+        sablonuYaz();
+      } else if (sonuc.veri && sonuc.veri.kod === "kapali") {
+        durumuYaz("Kayıt oluşturulmadı. Canlı kişisel veri işleme etkin değil; ad, telefon ve mesaj gönderilmedi.");
       } else {
-        durumuYaz("Kopyalama bu tarayıcıda otomatik yapılamadı. Metni seçip kopyalayın.", true);
+        durumuYaz("Kayıt oluşturulamadı.");
       }
-      return ok;
-    });
-  }
-
-  function alanlariDoldur() {
-    document.getElementById("ekipAdi").textContent = ekipAdi();
-    document.getElementById("kurumAdi").textContent = kurumAdi();
-    document.getElementById("personelAdi").textContent = personelAdi();
-    document.getElementById("hazirMetin").textContent = hazirTesekkur;
-    document.getElementById("sabimBtn").href = sabimAdresi;
-    document.getElementById("sabimTekrar").href = sabimAdresi;
-    mesajAlani.value = hazirTesekkur;
-    sayaciGuncelle();
-  }
-
-  document.getElementById("hazirKullan").addEventListener("click", function () {
-    mesajAlani.value = hazirTesekkur;
-    sayaciGuncelle();
-    mesajAlani.focus();
-    durumuYaz("Hazır teşekkür metni yerleştirildi. İsterseniz düzenleyebilirsiniz.");
-  });
-
-  mesajAlani.addEventListener("input", sayaciGuncelle);
-
-  document.getElementById("mesajKopyala").addEventListener("click", function () {
-    kopyalaVeBildir(guncelMesaj(), "Teşekkür mesajı kopyalandı.");
-  });
-
-  Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function (btn) {
-    btn.addEventListener("click", function () {
-      var tur = btn.getAttribute("data-copy");
-      if (tur === "kurum") {
-        kopyalaVeBildir(kurumAdi(), "Kurum adı kopyalandı. SABİM formundaki kurum alanına yapıştırın.");
-      } else if (tur === "personel") {
-        kopyalaVeBildir(personelAdi(), "Sağlık çalışanı adı kopyalandı. SABİM formundaki ilgili alana yapıştırın.");
-      } else {
-        kopyalaVeBildir(guncelMesaj(), "Teşekkür mesajı kopyalandı. SABİM formundaki mesaj alanına yapıştırın.");
-      }
+    }).catch(function () {
+      durumuYaz("Kayıt oluşturulamadı.");
     });
   });
-
-  document.getElementById("sabimBtn").addEventListener("click", function () {
-    var mesaj = guncelMesaj();
-    adimlar.hidden = false;
-    kopyala(mesaj).then(function (ok) {
-      if (ok) {
-        durumuYaz("Mesaj kopyalandı. SABİM formunda mesaj alanına yapıştırın.");
-      } else {
-        durumuYaz("Form açılıyor. Mesajı bu sayfadan kopyalayıp SABİM alanına yapıştırın.", true);
-      }
-    });
-  });
-
-  alanlariDoldur();
 })();
