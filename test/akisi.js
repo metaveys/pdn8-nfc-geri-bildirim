@@ -1,84 +1,193 @@
 const assert = require("assert");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
-const { istanbulParcalari, sablonMetni } = require("../lib/sablon");
-const { depoOlustur } = require("../lib/depo");
-const { ayarlariOku } = require("../lib/ayar");
+const { Readable } = require("stream");
+const { dogrula } = require("../lib/dogrula");
+const { bildirimMetni, telegramGonder } = require("../lib/telegram");
+const { limitKontrol, limitSifirla } = require("../lib/limit");
+const gonder = require("../api/gonder");
 
-const plaka = "34 DOU 545";
-const tarih = "14 Aralık 2026";
-const saat = "04:45";
+const simdi = new Date("2026-12-14T02:00:00Z").getTime();
 
-assert.strictEqual(
-  sablonMetni("tesekkur", tarih, saat, plaka),
-  "14 Aralık 2026 tarihinde, saat 04:45 civarında 34 DOU 545 plakalı ambulansla gelen ekibe göstermiş oldukları ilgi ve alakadan dolayı teşekkür ederim."
-);
-assert.strictEqual(
-  sablonMetni("oneri", tarih, saat, plaka),
-  "14 Aralık 2026 tarihinde, saat 04:45 civarında 34 DOU 545 plakalı ambulansla gelen ekipten aldığım sağlık hizmetine ilişkin önerim aşağıdaki gibidir:"
-);
-assert.strictEqual(
-  sablonMetni("sikayet", tarih, saat, plaka),
-  "14 Aralık 2026 tarihinde, saat 04:45 civarında 34 DOU 545 plakalı ambulansla gelen ekipten aldığım sağlık hizmetine ilişkin şikâyetim aşağıdaki gibidir:"
-);
-
-const istanbul = istanbulParcalari(new Date("2026-12-14T01:45:00Z"));
-assert.strictEqual(istanbul.tarih, "2026-12-14");
-assert.strictEqual(istanbul.saat, "04:45");
-
-const ayar = ayarlariOku();
-assert.strictEqual(ayar.plaka, plaka);
-assert.strictEqual(ayar.canliKisiselVeriIslemi, false);
-assert.strictEqual(ayar.sabimIletimi, false);
-
-const kapali = depoOlustur({ ayar: ayar, dosya: path.join(os.tmpdir(), "pdn8-kapali.json") });
-assert.strictEqual(kapali.kaydet({ adSoyad: "Test", telefon: "555", kategori: "tesekkur", hizmetTarihi: "2026-12-14", hizmetSaati: "04:45", orijinalMesaj: "mesaj", kvkkOnay: true }).kod, "kapali");
-
-const dosya = path.join(os.tmpdir(), "pdn8-acik-" + Date.now() + ".json");
-const acikAyar = Object.assign({}, ayar, { canliKisiselVeriIslemi: true, sabimIletimi: true });
-const depo = depoOlustur({ ayar: Object.assign({}, acikAyar, { sabimIletimi: false }), dosya: dosya });
-const ornekler = ["tesekkur", "oneri", "sikayet"];
-const idler = ornekler.map(function (kategori, sira) {
-  const mesaj = "orijinal " + kategori;
-  const sonuc = depo.kaydet({
-    adSoyad: "Test Kişi",
-    telefon: "555000000" + sira,
+function ornek(kategori, mesaj) {
+  return {
+    adSoyad: "Sentetik Kişi",
+    telefon: "0555 000 11 22",
     kategori: kategori,
     hizmetTarihi: "2026-12-14",
-    hizmetSaati: "04:45",
-    orijinalMesaj: mesaj,
-    kvkkOnay: true
+    hizmetSaati: "05:10",
+    mesaj: mesaj,
+    kvkkOnay: true,
+    website: "",
+    acilis: simdi - 5000,
+    plaka: "99 XX 999"
+  };
+}
+
+function sahteIstek(body, ip) {
+  const ham = JSON.stringify(body);
+  const req = Readable.from([Buffer.from(ham)]);
+  req.method = "POST";
+  req.headers = {
+    "content-length": String(Buffer.byteLength(ham)),
+    "x-forwarded-for": ip
+  };
+  req.socket = {};
+  return req;
+}
+
+function sahteYanit() {
+  const yanit = {
+    statusCode: 0,
+    headers: {},
+    setHeader: function (anahtar, deger) { this.headers[anahtar] = deger; },
+    end: function (govde) {
+      this.govde = JSON.parse(govde);
+      this.bitti();
+    }
+  };
+  yanit.hazir = new Promise(function (resolve) { yanit.bitti = resolve; });
+  return yanit;
+}
+
+function calistir(body, ip) {
+  const res = sahteYanit();
+  return Promise.resolve(gonder(sahteIstek(body, ip), res)).then(function () {
+    return res.hazir.then(function () {
+      return { status: res.statusCode, govde: res.govde };
+    });
   });
-  assert.strictEqual(sonuc.ok, true);
-  return { id: sonuc.id, mesaj: mesaj };
+}
+
+function canliGovde(kategori, mesaj) {
+  const govde = ornek(kategori, mesaj);
+  delete govde.plaka;
+  govde.acilis = Date.now() - 5000;
+  govde.hizmetTarihi = new Date().toISOString().slice(0, 10);
+  return govde;
+}
+
+async function ana() {
+  ["tesekkur", "oneri", "sikayet"].forEach(function (kategori) {
+    const sonuc = dogrula(ornek(kategori, "Sentetik " + kategori + " metni."), simdi);
+    assert.strictEqual(sonuc.ok, true);
+    assert.strictEqual(sonuc.veri.plaka, undefined);
+  });
+  assert.strictEqual(dogrula(Object.assign(ornek("tesekkur", "kısa"), { website: "http://spam" }), simdi).ok, false);
+  assert.strictEqual(dogrula(Object.assign(ornek("tesekkur", "kısa"), { acilis: simdi }), simdi).ok, false);
+  assert.strictEqual(dogrula(Object.assign(ornek("tesekkur", "kısa"), { kvkkOnay: false }), simdi).ok, false);
+  assert.strictEqual(dogrula(Object.assign(ornek("diger", "kısa")), simdi).ok, false);
+
+  const temiz = dogrula(ornek("tesekkur", "Sentetik teşekkür metni."), simdi).veri;
+  const metinler = {
+    tesekkur: bildirimMetni(Object.assign({}, temiz, { plaka: "34 DOU 545" })),
+    oneri: bildirimMetni(Object.assign({}, temiz, { plaka: "34 DOU 545", kategori: "oneri", mesaj: "Sentetik öneri metni." })),
+    sikayet: bildirimMetni(Object.assign({}, temiz, { plaka: "34 DOU 545", kategori: "sikayet", mesaj: "Sentetik şikâyet metni." }))
+  };
+  assert.ok(metinler.tesekkur.startsWith("🙏 Teşekkür"));
+  assert.ok(metinler.oneri.startsWith("💡 Öneri"));
+  assert.ok(metinler.sikayet.startsWith("⚠️ Şikâyet"));
+  assert.ok(metinler.tesekkur.includes("Ad soyad: Sentetik Kişi"));
+  assert.ok(metinler.tesekkur.includes("Telefon: 05550001122"));
+  assert.ok(metinler.tesekkur.includes("Plaka: 34 DOU 545"));
+  assert.ok(metinler.tesekkur.includes("Sentetik teşekkür metni."));
+  assert.ok(!metinler.tesekkur.includes("99 XX 999"));
+
+  let cagrilan = null;
+  const gitti = await telegramGonder({
+    token: "sentetik-token",
+    chatId: "4242",
+    metin: metinler.tesekkur,
+    fetchImpl: function (url, opts) {
+      cagrilan = { url: url, body: JSON.parse(opts.body) };
+      return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ ok: true }); } });
+    }
+  });
+  assert.strictEqual(gitti, true);
+  assert.ok(cagrilan.url.startsWith("https://api.telegram.org/bot"));
+  assert.ok(cagrilan.url.endsWith("/sendMessage"));
+  assert.strictEqual(cagrilan.body.chat_id, "4242");
+  assert.ok(cagrilan.body.text.includes("Sentetik teşekkür metni."));
+  const olmadi = await telegramGonder({
+    token: "sentetik-token",
+    chatId: "4242",
+    metin: metinler.sikayet,
+    fetchImpl: function () {
+      return Promise.resolve({ ok: false, json: function () { return Promise.resolve({ ok: false }); } });
+    }
+  });
+  assert.strictEqual(olmadi, false);
+  await assert.rejects(function () {
+    return telegramGonder({
+      token: "sentetik-token",
+      chatId: "4242",
+      metin: metinler.oneri,
+      fetchImpl: function () { return Promise.reject(new Error("ag")); }
+    });
+  }, /ag/);
+
+  const kaynak = fs.readFileSync(path.join(__dirname, "..", "api", "gonder.js"), "utf8");
+  assert.ok(!kaynak.includes("sabim.gov.tr"));
+  assert.ok(!fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8").includes("TELEGRAM_BOT_TOKEN"));
+  assert.ok(!fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8").includes("TELEGRAM"));
+  assert.ok(!fs.existsSync(path.join(__dirname, "..", "admin.html")));
+  assert.ok(!fs.existsSync(path.join(__dirname, "..", "lib", "depo.js")));
+
+  limitSifirla();
+  for (let deneme = 0; deneme < 8; deneme += 1) {
+    assert.strictEqual(limitKontrol("sinama", simdi + deneme), true);
+  }
+  assert.strictEqual(limitKontrol("sinama", simdi + 8), false);
+
+  const loglar = [];
+  const eskiLog = console.log;
+  const eskiHata = console.error;
+  console.log = function () { loglar.push(Array.prototype.join.call(arguments, " ")); };
+  console.error = function () { loglar.push(Array.prototype.join.call(arguments, " ")); };
+  try {
+    limitSifirla();
+    process.env.TELEGRAM_BOT_TOKEN = "sentetik-token";
+    process.env.TELEGRAM_CHAT_ID = "4242";
+    const giden = [];
+    global.fetch = function (url, opts) {
+      giden.push({ url: String(url), body: JSON.parse(opts.body) });
+      return Promise.resolve({ ok: true, json: function () { return Promise.resolve({ ok: true }); } });
+    };
+    const basarili = await calistir(canliGovde("tesekkur", "Sentetik teşekkür metni."), "203.0.113.20");
+    assert.strictEqual(basarili.status, 200);
+    assert.strictEqual(basarili.govde.ok, true);
+    assert.strictEqual(giden.length, 1);
+    assert.ok(giden[0].body.text.includes("🙏 Teşekkür"));
+    assert.ok(giden[0].body.text.includes("Sentetik teşekkür metni."));
+    assert.ok(giden[0].body.text.includes("34 DOU 545"));
+    assert.ok(!giden[0].body.text.includes("99 XX 999"));
+    assert.strictEqual(giden[0].body.chat_id, "4242");
+
+    global.fetch = function () {
+      return Promise.resolve({ ok: false, json: function () { return Promise.resolve({ ok: false }); } });
+    };
+    const basarisiz = await calistir(canliGovde("sikayet", "Sentetik şikâyet metni başarısız."), "203.0.113.21");
+    assert.strictEqual(basarisiz.status, 502);
+    assert.strictEqual(basarisiz.govde.ok, false);
+
+    delete process.env.TELEGRAM_BOT_TOKEN;
+    const eksik = await calistir(canliGovde("oneri", "Sentetik öneri token yok."), "203.0.113.22");
+    assert.strictEqual(eksik.status, 503);
+    assert.strictEqual(eksik.govde.ok, false);
+
+    const birlesik = loglar.join("\n");
+    assert.ok(!birlesik.includes("Sentetik"));
+    assert.ok(!birlesik.includes("sentetik-token"));
+  } finally {
+    console.log = eskiLog;
+    console.error = eskiHata;
+    delete process.env.TELEGRAM_BOT_TOKEN;
+    delete process.env.TELEGRAM_CHAT_ID;
+  }
+  console.log("akisi tamam");
+}
+
+ana().catch(function (err) {
+  console.error(err);
+  process.exit(1);
 });
-
-const liste = depo.listele().kayitlar;
-assert.strictEqual(liste.length, 3);
-liste.forEach(function (kayit) {
-  assert.strictEqual(kayit.durum, "onay_bekliyor");
-  assert.strictEqual(kayit.sabimIletildi, false);
-  assert.strictEqual(kayit.gecmis.length, 1);
-  assert.strictEqual(kayit.gecmis[0].islem, "gonderildi");
-  assert.strictEqual(kayit.plaka, plaka);
-});
-
-const onay = depo.incele(idler[0].id, "onaylandi");
-assert.strictEqual(onay.ok, true);
-assert.strictEqual(onay.kayit.orijinalMesaj, idler[0].mesaj);
-assert.strictEqual(onay.kayit.sabimIletildi, false);
-assert.strictEqual(onay.kayit.gecmis.length, 2);
-assert.strictEqual(onay.kayit.gecmis[1].islem, "onaylandi");
-
-const ret = depo.incele(idler[2].id, "reddedildi");
-assert.strictEqual(ret.ok, true);
-assert.strictEqual(ret.kayit.orijinalMesaj, idler[2].mesaj);
-assert.strictEqual(ret.kayit.gecmis[1].islem, "reddedildi");
-assert.strictEqual(depo.incele(idler[1].id, "onaylandi").ok, true);
-assert.strictEqual(depo.incele(idler[1].id, "reddedildi").kod, "incelenmis");
-
-const yeniden = depo.listele().kayitlar.find(function (kayit) { return kayit.id === idler[0].id; });
-assert.strictEqual(yeniden.orijinalMesaj, idler[0].mesaj);
-fs.unlinkSync(dosya);
-console.log("akisi tamam");

@@ -1,8 +1,6 @@
 const ayar = {
   plaka: "34 DOU 545",
-  sabimAdresi: "https://sabim.gov.tr/tesekkur/",
-  sabimIletimi: false,
-  canliKisiselVeriIslemi: false
+  sabimAdresi: "https://sabim.gov.tr/tesekkur/"
 };
 
 if (typeof window !== "undefined") {

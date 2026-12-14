@@ -70,19 +70,33 @@ with sync_playwright() as p:
         oneri = page.locator("#mesaj").input_value()
         page.locator("input[value=sikayet]").check()
         sikayet = page.locator("#mesaj").input_value()
-        page.locator("#adSoyad").fill("Test Kişi")
+        def yanitla(route, status, ok):
+            route.fulfill(status=status, content_type="application/json", body='{"ok": %s}' % ("true" if ok else "false"))
+        page.route("**/api/gonder", lambda route: yanitla(route, 502, False))
+        page.locator("#adSoyad").fill("Sentetik Kişi")
         page.locator("#telefon").fill("5551112233")
         page.locator("#kvkk").check()
         page.locator("button[type=submit]").click()
-        durum = page.locator("#durum").inner_text()
-        admin = ctx.new_page()
-        admin.goto("http://127.0.0.1:8766/admin.html", wait_until="networkidle")
-        kapali = admin.locator("#kapali").inner_text()
-        gonder = [u for u in istekler if "/api/gonder" in u]
+        page.wait_for_timeout(200)
+        basarisiz = page.locator("#durum").inner_text()
+        page.unroute("**/api/gonder")
+        yakalanan = {}
+        def yakala(route):
+            yakalanan["url"] = route.request.url
+            yakalanan["post"] = route.request.post_data or ""
+            yanitla(route, 200, True)
+        page.route("**/api/gonder", yakala)
+        page.locator("button[type=submit]").click()
+        page.wait_for_timeout(300)
+        basarili = page.locator("#durum").inner_text()
+        html = page.content()
         sonuclar.append({
             "ad": ad, "genislikler": genislikler, "bilgi": bilgi, "saatli": saatli,
-            "korunan": korunan, "oneri": oneri, "sikayet": sikayet, "durum": durum,
-            "kapali": kapali, "gonder": gonder
+            "korunan": korunan, "oneri": oneri, "sikayet": sikayet,
+            "basarisiz": basarisiz, "basarili": basarili,
+            "adres": yakalanan.get("url", ""),
+            "govdeMesaj": "Sentetik" in yakalanan.get("post", ""),
+            "tokenYok": "TELEGRAM" not in html and "sentetik-token" not in html
         })
         ctx.close()
     browser.close()

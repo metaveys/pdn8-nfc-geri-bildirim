@@ -1,29 +1,69 @@
-const path = require("path");
 const { ayarlariOku } = require("../lib/ayar");
-const { depoOlustur } = require("../lib/depo");
+const { dogrula } = require("../lib/dogrula");
+const { limitKontrol, tekrarEngelli, tekrarKaydet } = require("../lib/limit");
+const { bildirimMetni, telegramGonder } = require("../lib/telegram");
 const { govdeOku, json } = require("../lib/http");
+
+function istemciAdresi(req) {
+  const baslik = req.headers["x-forwarded-for"];
+  if (typeof baslik === "string" && baslik) return baslik.split(",")[0].trim();
+  return (req.socket && req.socket.remoteAddress) || "bilinmiyor";
+}
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     json(res, 405, { ok: false });
     return;
   }
-  const ayar = ayarlariOku();
-  if (ayar.canliKisiselVeriIslemi !== true) {
-    json(res, 403, { ok: false, kod: "kapali" });
+  const uzunluk = Number(req.headers["content-length"] || 0);
+  if (uzunluk > 8000) {
+    json(res, 413, { ok: false });
     return;
   }
   let girdi;
   try {
     girdi = await govdeOku(req);
   } catch (err) {
-    json(res, 400, { ok: false, kod: "gecersiz" });
+    json(res, 400, { ok: false });
     return;
   }
-  const depo = depoOlustur({
-    ayar: ayar,
-    dosya: process.env.KAYIT_DOSYASI || path.join("/tmp", "pdn8-kayitlar.json")
+  const simdi = Date.now();
+  const ip = istemciAdresi(req);
+  if (!limitKontrol(ip, simdi)) {
+    json(res, 429, { ok: false });
+    return;
+  }
+  const sonuc = dogrula(girdi, simdi);
+  if (!sonuc.ok) {
+    json(res, 400, { ok: false });
+    return;
+  }
+  const tekrarAnahtari = ip + "\n" + sonuc.veri.telefon + "\n" + sonuc.veri.kategori + "\n" + sonuc.veri.mesaj;
+  if (tekrarEngelli(tekrarAnahtari, simdi)) {
+    json(res, 429, { ok: false });
+    return;
+  }
+  const token = process.env.TELEGRAM_BOT_TOKEN || "";
+  const chatId = process.env.TELEGRAM_CHAT_ID || "";
+  if (!token || !chatId) {
+    json(res, 503, { ok: false });
+    return;
+  }
+  const metin = bildirimMetni({
+    kategori: sonuc.veri.kategori,
+    adSoyad: sonuc.veri.adSoyad,
+    telefon: sonuc.veri.telefon,
+    plaka: ayarlariOku().plaka,
+    hizmetTarihi: sonuc.veri.hizmetTarihi,
+    hizmetSaati: sonuc.veri.hizmetSaati,
+    mesaj: sonuc.veri.mesaj
   });
-  const sonuc = depo.kaydet(girdi);
-  json(res, sonuc.ok ? 201 : 400, { ok: sonuc.ok, kod: sonuc.kod || "", id: sonuc.id || "" });
+  let gitti = false;
+  try {
+    gitti = await telegramGonder({ token: token, chatId: chatId, metin: metin });
+  } catch (err) {
+    gitti = false;
+  }
+  if (gitti) tekrarKaydet(tekrarAnahtari, simdi);
+  json(res, gitti ? 200 : 502, { ok: gitti });
 };

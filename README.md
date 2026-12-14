@@ -4,7 +4,7 @@
 
 Hasta, NFC etiketi veya QR kod ile formu açar. Teşekkür, öneri ve şikâyet şablonları plaka, tarih ve saat ile doldurulur. Metin düzenlenebilir.
 
-Canlı kişisel veri işleme `config.js` içinde kapalıdır. Bu durumda ad, telefon ve mesaj sunucuya gönderilmez; onay kuyruğu tutulmaz. SABİM iletimi kapalıdır ve yönetici onayı da SABİM’e gönderim yapmaz.
+Gönderilen bilgiler kalıcı bir veritabanına yazılmaz. Vercel işlevi, formu Telegram Bot API üzerinden ekibin sohbetine iletir. `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID` yalnızca sunucu ortam değişkenleridir. SABİM’e otomatik gönderim yoktur.
 
 Resmî form bağlantısı: [https://sabim.gov.tr/tesekkur/](https://sabim.gov.tr/tesekkur/)
 

@@ -11,6 +11,8 @@
   var tarihAlani = document.getElementById("hizmetTarihi");
   var saatAlani = document.getElementById("hizmetSaati");
   var durum = document.getElementById("durum");
+  var gonderDugmesi = document.getElementById("gonder");
+  var acilis = Date.now();
 
   function istanbulSimdi() {
     var parcalar = new Intl.DateTimeFormat("en-GB", {
@@ -88,10 +90,7 @@
   form.addEventListener("submit", function (olay) {
     olay.preventDefault();
     if (!form.reportValidity()) return;
-    if (ayar.canliKisiselVeriIslemi !== true) {
-      durumuYaz("Kayıt oluşturulmadı. Canlı kişisel veri işleme etkin değil; ad, telefon ve mesaj gönderilmedi.");
-      return;
-    }
+    gonderDugmesi.disabled = true;
     durumuYaz("Gönderiliyor.");
     fetch("/api/gonder", {
       method: "POST",
@@ -102,29 +101,32 @@
         kategori: kategori(),
         hizmetTarihi: tarihAlani.value,
         hizmetSaati: saatAlani.value,
-        orijinalMesaj: mesaj.value,
-        kvkkOnay: document.getElementById("kvkk").checked
+        mesaj: mesaj.value,
+        kvkkOnay: document.getElementById("kvkk").checked,
+        website: document.getElementById("website").value,
+        acilis: acilis
       })
     }).then(function (yanit) {
       return yanit.json().then(function (veri) {
-        return { durum: yanit.status, veri: veri };
+        return { tamam: yanit.ok, veri: veri };
       });
     }).then(function (sonuc) {
-      if (sonuc.veri && sonuc.veri.ok) {
-        durumuYaz("Geri bildiriminiz onay bekleyen kayıt olarak alındı.");
+      if (sonuc.tamam && sonuc.veri && sonuc.veri.ok === true) {
+        durumuYaz("Geri bildiriminiz ilgili ekibe ulaştı. Resmî başvuru oluşturulmadı.");
         form.reset();
         var yeniden = istanbulSimdi();
         tarihAlani.value = yeniden.tarih;
         saatAlani.value = yeniden.saat;
         form.querySelector("input[value=tesekkur]").checked = true;
+        acilis = Date.now();
         sablonuYaz();
-      } else if (sonuc.veri && sonuc.veri.kod === "kapali") {
-        durumuYaz("Kayıt oluşturulmadı. Canlı kişisel veri işleme etkin değil; ad, telefon ve mesaj gönderilmedi.");
       } else {
-        durumuYaz("Kayıt oluşturulamadı.");
+        durumuYaz("Geri bildiriminiz ilgili ekibe ulaşmadı. Lütfen yeniden deneyin.");
       }
     }).catch(function () {
-      durumuYaz("Kayıt oluşturulamadı.");
+      durumuYaz("Geri bildiriminiz ilgili ekibe ulaşmadı. Lütfen yeniden deneyin.");
+    }).then(function () {
+      gonderDugmesi.disabled = false;
     });
   });
 })();
