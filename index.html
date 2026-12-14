@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b3d4a">
+  <meta name="description" content="112 Acil Sağlık Ekibi hasta geri bildirim sayfası">
+  <meta name="format-detection" content="telephone=no">
+  <title>112 Acil Sağlık Ekibi</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">112</span>
+        <span class="brand-text" id="ekipAdi">PDN 8 Ambulans Ekibi</span>
+      </div>
+      <h1>112 Acil Sağlık Ekibi</h1>
+      <p class="lead">Aldığınız sağlık hizmetiyle ilgili görüşlerinizi paylaşarak ekibimize geri bildirimde bulunabilirsiniz.</p>
+    </header>
+
+    <section class="card" aria-labelledby="mesajBaslik">
+      <h2 id="mesajBaslik">Teşekkür mesajınız</h2>
+      <p class="hint">Hazır metni kullanabilir veya kendi mesajınızı özgürce yazabilirsiniz.</p>
+
+      <div class="ready-box">
+        <p class="ready-label">Hazır kısa teşekkür metni</p>
+        <p id="hazirMetin" class="ready-text"></p>
+        <button type="button" class="btn btn-secondary" id="hazirKullan">Hazır metni kullan</button>
+      </div>
+
+      <label class="field-label" for="mesaj">Mesajınız</label>
+      <textarea id="mesaj" name="mesaj" rows="5" maxlength="500" enterkeyhint="done" autocomplete="off" autocapitalize="sentences"></textarea>
+      <div class="meta-row">
+        <span id="karakterSayaci">0/500</span>
+        <button type="button" class="text-btn" id="mesajKopyala">Mesajı kopyala</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sabimBaslik">
+      <h2 id="sabimBaslik">SABİM formuna aktarılacak bilgiler</h2>
+      <p class="hint">Resmî form bu alanları otomatik doldurmaz. Aşağıdaki bilgileri kopyalayıp ilgili kutulara yapıştırın.</p>
+
+      <div class="copy-item">
+        <div>
+          <p class="copy-label">Kurum adı</p>
+          <p class="copy-value" id="kurumAdi"></p>
+        </div>
+        <button type="button" class="btn btn-small" data-copy="kurum">Kopyala</button>
+      </div>
+
+      <div class="copy-item">
+        <div>
+          <p class="copy-label">Sağlık çalışanı</p>
+          <p class="copy-value" id="personelAdi"></p>
+        </div>
+        <button type="button" class="btn btn-small" data-copy="personel">Kopyala</button>
+      </div>
+
+      <div class="copy-item">
+        <div>
+          <p class="copy-label">Teşekkür mesajı</p>
+          <p class="copy-value" id="mesajOnizleme"></p>
+        </div>
+        <button type="button" class="btn btn-small" data-copy="mesaj">Kopyala</button>
+      </div>
+    </section>
+
+    <a class="btn btn-primary" id="sabimBtn" href="https://sabim.gov.tr/tesekkur/" target="_blank" rel="noopener noreferrer">
+      Metni kopyala ve SABİM teşekkür formunu aç
+    </a>
+
+    <p class="status" id="durum" role="status" aria-live="polite"></p>
+
+    <section class="card steps" id="adimlar" hidden>
+      <h2>Formda yapılacaklar</h2>
+      <ol>
+        <li>Teşekkür mesajı panoya kopyalandı. Mesaj kutusuna yapıştırın.</li>
+        <li>Kurum adı ve sağlık çalışanı adını yukarıdaki düğmelerle kopyalayıp ilgili alanlara yapıştırın.</li>
+        <li>Adınızı, telefonunuzu ve KVKK onayını yalnızca resmî SABİM formunda kendiniz girin.</li>
+        <li>Teşekkür mesajınızı SABİM üzerinden gönderin.</li>
+      </ol>
+      <a class="btn btn-secondary" id="sabimTekrar" href="https://sabim.gov.tr/tesekkur/" target="_blank" rel="noopener noreferrer">SABİM formunu yeniden aç</a>
+    </section>
+
+    <p class="privacy">Bu sayfa ad, telefon numarası veya sağlık verisi toplamaz. Bu bilgiler yalnızca Sağlık Bakanlığı SABİM formunda, sizin tarafınızdan girilir.</p>
+  </main>
+
+  <textarea id="panoYardimci" class="clipboard-helper" tabindex="-1" aria-hidden="true"></textarea>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

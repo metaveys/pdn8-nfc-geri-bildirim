@@ -1,0 +1,9 @@
+.vercel
+.DS_Store
+Thumbs.db
+node_modules
+__pycache__
+*.pyc
+.idea
+.vscode
+_test_artifacts/
