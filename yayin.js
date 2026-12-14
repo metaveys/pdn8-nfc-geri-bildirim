@@ -1,1 +1,1 @@
-window.YAYIN_ADRESI = "https://pdn8-nfc-geri-bildirim.vercel.app/";
+window.YAYIN_ADRESI = "https://112ekibi.vercel.app/";

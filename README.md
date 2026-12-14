@@ -34,13 +34,14 @@ Vercel proje ayarlarında Framework Preset olarak Other seçilebilir. Output Dir
 
 ## Yayın adresleri
 
-- Vercel: [https://pdn8-nfc-geri-bildirim.vercel.app/](https://pdn8-nfc-geri-bildirim.vercel.app/)
-- Yazdırılabilir QR sayfası: [https://pdn8-nfc-geri-bildirim.vercel.app/qr.html](https://pdn8-nfc-geri-bildirim.vercel.app/qr.html)
+- Vercel: [https://112ekibi.vercel.app/](https://112ekibi.vercel.app/)
+- Yazdırılabilir QR sayfası: [https://112ekibi.vercel.app/qr](https://112ekibi.vercel.app/qr)
+- Eski adres `https://pdn8-nfc-geri-bildirim.vercel.app/` yeni adrese yönlendirilir.
 - Kaynak kod: [https://github.com/metaveys/pdn8-nfc-geri-bildirim](https://github.com/metaveys/pdn8-nfc-geri-bildirim)
 
 ## QR kod
 
-Yayın adresi `https://pdn8-nfc-geri-bildirim.vercel.app/` için `qr.png` dosyası oluşturulmuştur. Yazdırılabilir görünüm `qr.html` sayfasındadır.
+Yayın adresi `https://112ekibi.vercel.app/` için `qr.png` dosyası oluşturulmuştur. Yazdırılabilir görünüm `qr.html` sayfasındadır.
 
 ![PDN 8 geri bildirim QR kodu](qr.png)
 
@@ -50,7 +51,7 @@ Yayın adresi `https://pdn8-nfc-geri-bildirim.vercel.app/` için `qr.png` dosyas
 2. Uygulamayı açın ve **Yaz** / **Write** sekmesine geçin.
 3. **Kayıt ekle** / **Add a record** seçeneğine dokunun.
 4. **URL / URI** kaydını seçin.
-5. Şu yayın adresini olduğu gibi yapıştırın: `https://pdn8-nfc-geri-bildirim.vercel.app/`
+5. Şu yayın adresini olduğu gibi yapıştırın: `https://112ekibi.vercel.app/`
 6. **Yaz** / **Write** düğmesine dokunun.
 7. NFC etiketini telefonun arkasına yaklaştırın ve yazma bitene kadar bekleyin.
 8. İsterseniz **Diğer** / **Other** bölümünden etiketi kilitleyin. Kilitlenen etiket yeniden yazılamaz.

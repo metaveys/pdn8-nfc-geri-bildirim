@@ -5,6 +5,20 @@
       "includeFiles": "config.js"
     }
   },
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "pdn8-nfc-geri-bildirim.vercel.app" }],
+      "destination": "https://112ekibi.vercel.app/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "pdn8-nfc-geri-bildirim-veys-projects-fb2779ea.vercel.app" }],
+      "destination": "https://112ekibi.vercel.app/:path*",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
